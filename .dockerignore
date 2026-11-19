@@ -1,0 +1,15 @@
+.venv
+.git
+**/__pycache__
+.ipynb_checkpoints
+notebook
+locust
+data/train
+data/test
+data/incoming
+data/uploads
+data/archive
+data/raw
+reports/pipeline.db
+reports/retrain_status.json
+reports/retrain.lock

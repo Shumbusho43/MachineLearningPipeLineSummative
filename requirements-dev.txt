@@ -1,0 +1,12 @@
+# Notebook, plotting and load testing (local only)
+-r requirements.txt
+pandas>=2.2
+matplotlib>=3.8
+seaborn>=0.13
+jupyter
+nbconvert
+ipykernel
+locust>=2.30
+requests
+pytest
+httpx

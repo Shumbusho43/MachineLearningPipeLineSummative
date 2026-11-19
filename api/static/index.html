@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Retina Screening Pipeline</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='14' fill='%23c8642a'/><circle cx='22' cy='14' r='3.5' fill='%23ffd27a'/><path d='M22 14 C14 8 8 10 4 14 M22 14 C14 20 8 22 5 20' stroke='%237a1f12' stroke-width='1.3' fill='none'/></svg>">
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="logo" aria-hidden="true"></span>
+    <div>
+      <h1>Diabetic Retinopathy Screening</h1>
+      <p class="sub">CNN pipeline · predict · monitor · retrain</p>
+    </div>
+  </div>
+  <div class="status-pill" id="statusPill"><span class="dot"></span><span id="statusText">connecting…</span></div>
+</header>
+
+<nav class="tabs" role="tablist">
+  <button class="tab active" data-tab="overview">Overview</button>
+  <button class="tab" data-tab="predict">Predict</button>
+  <button class="tab" data-tab="insights">Data insights</button>
+  <button class="tab" data-tab="retrain">Upload &amp; retrain</button>
+  <button class="tab" data-tab="evaluate">Evaluate</button>
+</nav>
+
+<main>
+  <!-- ============ OVERVIEW ============ -->
+  <section id="overview" class="panel active">
+    <div class="kpis">
+      <div class="kpi"><span class="label">Uptime</span><span class="value" id="kpiUptime">–</span><span class="hint" id="kpiStarted"></span></div>
+      <div class="kpi"><span class="label">Model version</span><span class="value" id="kpiVersion">–</span><span class="hint" id="kpiLoaded"></span></div>
+      <div class="kpi"><span class="label">Test accuracy</span><span class="value" id="kpiAcc">–</span><span class="hint" id="kpiAuc"></span></div>
+      <div class="kpi"><span class="label">Predictions (1 h)</span><span class="value" id="kpiPreds">–</span><span class="hint" id="kpiLatency"></span></div>
+      <div class="kpi"><span class="label">Live accuracy</span><span class="value" id="kpiLive">–</span><span class="hint" id="kpiLiveN">from user-confirmed labels</span></div>
+    </div>
+
+    <div class="grid two">
+      <div class="card">
+        <h2>Health checks</h2>
+        <p class="muted">The page pings <code>/health</code> every 5 s. Bars show response time; red bars are failed checks.</p>
+        <div class="chart-box short"><canvas id="pingChart"></canvas></div>
+        <div class="facts" id="healthFacts"></div>
+      </div>
+      <div class="card">
+        <h2>Traffic</h2>
+        <p class="muted">Predictions per minute over the last hour, across all containers.</p>
+        <div class="chart-box short"><canvas id="trafficChart"></canvas></div>
+        <div class="facts" id="trafficFacts"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Model versions</h2>
+      <div class="table-wrap"><table id="versionsTable"><thead><tr>
+        <th>Version</th><th>Kind</th><th>Created</th><th>Accuracy</th><th>F1</th><th>ROC-AUC</th><th>Status</th>
+      </tr></thead><tbody></tbody></table></div>
+    </div>
+
+    <div class="card">
+      <h2>Recent predictions</h2>
+      <div class="table-wrap"><table id="recentTable"><thead><tr>
+        <th>Time</th><th>File</th><th>Prediction</th><th>P(DR)</th><th>Latency</th><th>Container</th><th>Confirmed</th>
+      </tr></thead><tbody></tbody></table></div>
+    </div>
+  </section>
+
+  <!-- ============ PREDICT ============ -->
+  <section id="predict" class="panel">
+    <div class="grid two">
+      <div class="card">
+        <h2>Screen one retina photo</h2>
+        <label class="drop" id="dropZone">
+          <input type="file" id="predictFile" accept="image/*" hidden>
+          <img id="previewImg" alt="" hidden>
+          <span id="dropText">Drop a fundus photo here or <u>browse</u><br><small>PNG or JPG colour retina photograph</small></span>
+        </label>
+        <h3>…or try a photo the model has never seen</h3>
+        <div class="samples" id="samples"></div>
+      </div>
+      <div class="card" id="resultCard">
+        <h2>Result</h2>
+        <div id="resultEmpty" class="muted">No image yet.</div>
+        <div id="result" hidden>
+          <div class="verdict" id="verdict"></div>
+          <div class="referral" id="referral"></div>
+          <div class="prob-row"><span>No DR</span><div class="bar"><div id="barU"></div></div><span id="pU"></span></div>
+          <div class="prob-row"><span>DR</span><div class="bar"><div id="barP" class="p"></div></div><span id="pP"></span></div>
+          <div class="facts" id="resultFacts"></div>
+          <div class="feedback">
+            <p>Graded by an ophthalmologist? Your label feeds live accuracy and the drift trigger.</p>
+            <button class="btn ghost" data-fb="No_DR">It is No DR</button>
+            <button class="btn ghost" data-fb="DR">It is DR</button>
+            <span id="fbMsg" class="muted"></span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ INSIGHTS ============ -->
+  <section id="insights" class="panel">
+    <p class="lead">Interpretable features measured on a sample of training photos (black frame masked out). They show
+      <em>what</em> the CNN has to learn, and which shortcuts it could take by mistake.</p>
+    <div class="grid two">
+      <div class="card">
+        <h2>1 · Class balance and DR grades</h2>
+        <div class="chart-box short"><canvas id="countChart"></canvas></div>
+        <div class="chart-box short"><canvas id="gradeChart"></canvas></div>
+        <p class="story">After removing duplicate photos the classes are balanced (about 50% DR), so accuracy is a fair headline
+          metric. But "DR" is a mix: moderate disease dominates, and <b>mild DR</b> (only tiny microaneurysms) is the hardest
+          case. Every grade from 1 up means "refer to an eye specialist".</p>
+      </div>
+      <div class="card">
+        <h2>2 · Bright lesions (the clinical signal)</h2>
+        <div class="chart-box short"><canvas id="lesionChart"></canvas></div>
+        <div class="chart-box short"><canvas id="lesionGradeChart"></canvas></div>
+        <p class="story">Share of retina pixels at least 45% brighter than their surroundings (optic disc excluded), a proxy for
+          <b>hard exudates</b>: yellow fat deposits that leak from damaged vessels. Only 17% of healthy photos show any (more than 0.1% of
+          the retina), against 50% of DR photos. By grade the rate climbs from 28% (mild) to 56% (moderate) and 70% (severe).
+          Mild DR mostly has tiny dark microaneurysms instead, which this rule cannot see. The CNN has to learn those too.</p>
+      </div>
+      <div class="card">
+        <h2>3 · Colour and brightness</h2>
+        <div class="chart-box short"><canvas id="channelChart"></canvas></div>
+        <div class="chart-box short"><canvas id="greenChart"></canvas></div>
+        <p class="story">Retinas are mostly red; the <b>green</b> channel carries the vessel and lesion contrast, which is why
+          graders and our lesion features use it. DR photos are a little darker in green (median ~70 vs ~83), partly
+          haemorrhages and partly darker, older patients' eyes. The overlap is large, so colour alone is a weak cue, and
+          training uses random brightness and contrast so the model can't lean on it.</p>
+      </div>
+      <div class="card">
+        <h2>4 · Capture differences (a shortcut to avoid)</h2>
+        <div class="chart-box short"><canvas id="fovChart"></canvas></div>
+        <div class="chart-box short"><canvas id="sharpChart"></canvas></div>
+        <p class="story">Not disease, but camera: in 63% of healthy photos the retina is cropped at the left and right edges
+          (width share = 1.0), against 25% of DR photos, and healthy photos are sharper. The clinics clearly photographed
+          the two groups differently. A CNN could "cheat" on framing. Rotation and zoom augmentation weaken that cue, and new field data from
+          other cameras should be uploaded so retraining can correct it.</p>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Average photo per class</h2>
+      <div class="mean-images" id="meanImages"></div>
+      <p class="story">The averages show the same layout (optic disc on one side, macula in the centre) because lesions sit at
+        different places in each eye and blur out. The DR average is slightly darker and its disc is less often cropped,
+        which matches the capture difference above.</p>
+      <p class="muted" id="statsMeta"></p>
+    </div>
+  </section>
+
+  <!-- ============ RETRAIN ============ -->
+  <section id="retrain" class="panel">
+    <div class="grid two">
+      <div class="card">
+        <h2>Upload new labelled data</h2>
+        <p class="muted">Select many images, or a <code>.zip</code>. Images in a zip may sit in
+          <code>DR/</code> and <code>No_DR/</code> folders. Otherwise pick the label for the whole batch.
+          <a href="/samples/bulk_upload_demo.zip" download>Download a demo zip</a> (160 photos the model has never seen).</p>
+        <form id="uploadForm">
+          <label class="drop small" id="bulkDrop">
+            <input type="file" id="bulkFiles" multiple accept="image/*,.zip" hidden>
+            <span id="bulkText">Drop images / zip here or <u>browse</u></span>
+          </label>
+          <div class="row">
+            <label>Label
+              <select id="bulkLabel">
+                <option value="">From zip folders</option>
+                <option value="DR">DR</option>
+                <option value="No_DR">No DR</option>
+              </select>
+            </label>
+            <button class="btn" type="submit" id="uploadBtn">Upload</button>
+          </div>
+        </form>
+        <div id="uploadMsg" class="msg"></div>
+      </div>
+
+      <div class="card">
+        <h2>Retraining</h2>
+        <div class="pending">
+          <div><span class="big" id="pendingTotal">0</span> images waiting</div>
+          <div class="muted" id="pendingSplit"></div>
+        </div>
+        <div class="meter"><div id="thresholdBar"></div></div>
+        <p class="muted" id="thresholdText"></p>
+        <button class="btn primary" id="retrainBtn">Retrain model now</button>
+        <div id="retrainStatus" class="status-box" hidden>
+          <div class="row spread"><b id="rsState"></b><span class="muted" id="rsTrigger"></span></div>
+          <div class="meter"><div id="rsBar"></div></div>
+          <div class="muted" id="rsMsg"></div>
+        </div>
+        <details class="muted"><summary>How retraining works</summary>
+          <ol>
+            <li>Uploaded images plus a replay sample of 800 old training images (so it doesn't forget).</li>
+            <li>Fine-tune the current model with a 10× lower learning rate and early stopping.</li>
+            <li>Score the current model and the candidate on the same duplicate-free test set.</li>
+            <li>Serve the candidate only if it is no more than 1 point less accurate. Every container hot-reloads it.</li>
+          </ol>
+          Automatic triggers: the upload queue reaches the threshold, or live accuracy on the last 50 confirmed predictions drops below 85%.
+        </details>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Retraining history</h2>
+      <div class="table-wrap"><table id="retrainTable"><thead><tr>
+        <th>When</th><th>Trigger</th><th>New imgs</th><th>Acc before → after</th><th>F1 before → after</th><th>Version</th><th>Outcome</th><th>Time</th>
+      </tr></thead><tbody></tbody></table></div>
+    </div>
+  </section>
+
+  <!-- ============ EVALUATE ============ -->
+  <section id="evaluate" class="panel">
+    <div class="grid two">
+      <div class="card">
+        <h2>Evaluate the live model</h2>
+        <p class="muted">Scores the model currently being served on the held-out test set. No copy of these
+          photos was used for training.</p>
+        <div class="row">
+          <label>Test images
+            <select id="evalN"><option>200</option><option>400</option><option value="2000" selected>all test photos</option></select>
+          </label>
+          <button class="btn primary" id="evalBtn">Run evaluation</button>
+        </div>
+        <div id="evalMsg" class="msg"></div>
+        <div class="metric-grid" id="evalMetrics"></div>
+      </div>
+      <div class="card">
+        <h2>Confusion matrix</h2>
+        <div id="cm" class="cm muted">Run an evaluation.</div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Evaluation log</h2>
+      <div class="chart-box short"><canvas id="evalChart"></canvas></div>
+      <div class="table-wrap"><table id="evalTable"><thead><tr>
+        <th>When</th><th>Model</th><th>Source</th><th>Accuracy</th><th>Precision</th><th>Recall</th><th>F1</th><th>ROC-AUC</th>
+      </tr></thead><tbody></tbody></table></div>
+    </div>
+  </section>
+</main>
+
+<footer>APTOS 2019 fundus photographs · duplicate-aware split · <a href="/docs">API docs</a></footer>
+<script src="/static/app.js"></script>
+</body>
+</html>

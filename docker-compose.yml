@@ -1,0 +1,42 @@
+# Multi-container deployment: N API replicas behind an nginx round-robin load balancer.
+# Used locally (UI on :8080) and on the DigitalOcean server (deploy/digitalocean_setup.sh, UI on :80).
+#   docker compose up -d --build --scale api=3
+# The data/ and models/ folders are shared by every replica, so a retrain started on one replica is
+# picked up by all of them (each Predictor hot-reloads models/retina_cnn.h5 when it changes).
+services:
+  api:
+    build:
+      context: .
+      args:
+        DOWNLOAD_DATA: "0"
+    image: retina-api:latest
+    environment:
+      - AUTO_RETRAIN_THRESHOLD=250
+      # Each replica gets exactly 1 CPU (below). TensorFlow would otherwise start one thread per *host* core,
+      # get throttled by the CPU quota and stall for seconds under load. One thread per replica fixes that.
+      - TF_NUM_INTRAOP_THREADS=1
+      - TF_NUM_INTEROP_THREADS=1
+      - OMP_NUM_THREADS=1
+    volumes:
+      - ./data:/app/data
+      - ./models:/app/models
+      - state:/app/reports
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"      # one CPU per replica so scaling out is measurable
+          memory: 2g
+    restart: unless-stopped
+
+  lb:
+    image: nginx:1.27-alpine
+    ports:
+      - "${LB_PORT:-8080}:80"   # LB_PORT=80 on a server (deploy/digitalocean_setup.sh sets it)
+    volumes:
+      - ./docker/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - api
+    restart: unless-stopped
+
+volumes:
+  state:

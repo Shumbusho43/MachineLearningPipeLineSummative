@@ -1,0 +1,89 @@
+{
+  "current_version": 2,
+  "versions": [
+    {
+      "version": 1,
+      "file": "retina_cnn_v1.h5",
+      "kind": "initial",
+      "created_at": "2026-11-19T12:47:17.889600+00:00",
+      "promoted": true,
+      "test_metrics": {
+        "n": 706,
+        "accuracy": 0.9688385269121813,
+        "precision": 0.9710144927536232,
+        "recall": 0.9654178674351584,
+        "specificity": 0.9721448467966574,
+        "f1": 0.9682080924855492,
+        "roc_auc": 0.9943808048292968,
+        "log_loss": 0.09987059980630875,
+        "confusion_matrix": [
+          [
+            349,
+            10
+          ],
+          [
+            12,
+            335
+          ]
+        ]
+      },
+      "epochs_run": 19,
+      "stage1_epochs": 8,
+      "architecture": "MobileNetV2 transfer learning"
+    },
+    {
+      "version": 2,
+      "file": "retina_cnn_v2.h5",
+      "kind": "retrain",
+      "created_at": "2026-11-19T12:48:05.242764+00:00",
+      "promoted": true,
+      "test_metrics": {
+        "n": 706,
+        "accuracy": 0.9617563739376771,
+        "precision": 0.9705882352941176,
+        "recall": 0.9510086455331412,
+        "specificity": 0.9721448467966574,
+        "f1": 0.9606986899563319,
+        "roc_auc": 0.993048252831673,
+        "log_loss": 0.11300826817750931,
+        "confusion_matrix": [
+          [
+            349,
+            10
+          ],
+          [
+            17,
+            330
+          ]
+        ],
+        "seconds": 5.25
+      },
+      "trigger": "notebook demo",
+      "parent_version": 1,
+      "new_images": 200,
+      "replay_images": 800,
+      "epochs_run": 4,
+      "baseline_test_metrics": {
+        "n": 706,
+        "accuracy": 0.9688385269121813,
+        "precision": 0.9710144927536232,
+        "recall": 0.9654178674351584,
+        "specificity": 0.9721448467966574,
+        "f1": 0.9682080924855492,
+        "roc_auc": 0.9943808048292968,
+        "log_loss": 0.09987059980630875,
+        "confusion_matrix": [
+          [
+            349,
+            10
+          ],
+          [
+            12,
+            335
+          ]
+        ],
+        "seconds": 4.65
+      }
+    }
+  ]
+}

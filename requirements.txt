@@ -1,0 +1,9 @@
+# Serving + training (used by the Docker image)
+tensorflow==2.20.*
+fastapi>=0.115
+uvicorn[standard]>=0.30
+python-multipart>=0.0.9
+pillow>=10.0
+numpy>=1.26
+scikit-learn>=1.5
+pyarrow>=15

@@ -1,0 +1,14 @@
+# Render Blueprint — New + > Blueprint > select this repo.
+# TensorFlow needs ~1 GB RAM while retraining, so use at least the Standard plan (2 GB).
+services:
+  - type: web
+    name: retina-screening-api
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: standard
+    healthCheckPath: /health
+    envVars:
+      - key: PORT
+        value: 8000
+      - key: AUTO_RETRAIN_THRESHOLD
+        value: 250

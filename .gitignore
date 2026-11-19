@@ -1,0 +1,25 @@
+.venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.DS_Store
+
+# Image data is downloaded by src/data_acquisition.py (250 MB) — not committed
+data/train/*
+data/test/*
+data/incoming/*
+data/uploads/*
+data/archive/*
+data/raw/
+!data/**/.gitkeep
+
+# Runtime state
+reports/pipeline.db
+reports/retrain_status.json
+reports/retrain.lock
+reports/*.tmp
+models/*.tmp.h5
+locust/results/*.html
+
+# Local Claude Code / editor settings
+.claude/
