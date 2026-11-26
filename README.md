@@ -8,7 +8,7 @@ monitoring dashboard, bulk upload, manual and automatic retraining, Docker scali
 | Resource | Link |
 |---|---|
 | Video demo | **TODO: add YouTube link** |
-| Live app (UI) | **TODO: add deployed URL** (e.g. `http://<droplet-ip>/`) |
+| Live app (UI) | <http://4.222.217.124/> (Azure VM, 2 API replicas behind nginx) · [API docs](http://4.222.217.124/docs) |
 | API docs (Swagger) | `<live URL>/docs` |
 | Notebook | [`notebook/retina_pipeline.ipynb`](notebook/retina_pipeline.ipynb) |
 | Model file | [`models/retina_cnn.h5`](models/retina_cnn.h5) (served) · versions in [`models/`](models) |
@@ -222,37 +222,39 @@ docker compose up -d --build --scale api=3
 docker compose restart lb               # nginx picks up the new replicas; UI at http://localhost:8080
 ```
 
-### 3. Cloud deployment (DigitalOcean)
+### 3. Cloud deployment (Microsoft Azure)
 
-The app runs on a DigitalOcean droplet (virtual machine) with the **same `docker compose` stack** as above: nginx in
-front of several API replicas. Because data, models and the monitoring database sit on the droplet's disk, retrained
-models and the evaluation history survive restarts. Students get $200 of DigitalOcean credit through the
-[GitHub Student Developer Pack](https://education.github.com/pack).
+**Live app: <http://4.222.217.124/>** (API docs: <http://4.222.217.124/docs>)
 
-1. **Push this repository to GitHub.** The droplet clones it from there; `models/` and `data/samples/` must be committed.
-2. **Create a droplet:** *Create → Droplets* → **Ubuntu 24.04 LTS**, Basic, Regular CPU, **4 GB RAM / 2 vCPUs**
-   (about $24 a month, covered by the credit; the 2 GB / 1 vCPU size also works with `REPLICAS=1`). Pick the region
-   closest to your users (e.g. Frankfurt or London for East Africa) and add your SSH key (or a root password).
-3. **Run the setup script on the droplet:**
+The app runs on an Azure virtual machine with the **same `docker compose` stack** as above: nginx in front of two API
+replicas. Because data, models and the monitoring database sit on the VM's disk, retrained models and the evaluation
+history survive restarts.
+
+1. **Push this repository to GitHub.** The VM clones it from there; `models/` and `data/samples/` must be committed.
+2. **Create the VM** (Azure Portal → *Virtual machines → Create*, Dev/Test): resource group `retina-rg`, image
+   **Ubuntu Server 24.04 LTS (x64)**, size **Standard_B2s** (2 vCPU, 4 GB), SSH public key for user `azureuser`,
+   inbound ports **SSH (22)** and **HTTP (80)**.
+3. **Run the setup script on the VM:**
 
    ```bash
-   ssh root@<droplet-ip>
+   ssh -i retina-vm_key.pem azureuser@<vm-ip>
    ```
 
    ```bash
-   curl -fsSL https://raw.githubusercontent.com/Shumbusho43/MachineLearningPipeLineSummative/main/deploy/digitalocean_setup.sh -o setup.sh && bash setup.sh
+   curl -fsSL https://raw.githubusercontent.com/Shumbusho43/MachineLearningPipeLineSummative/main/deploy/digitalocean_setup.sh -o setup.sh && sudo bash setup.sh
    ```
 
    [`deploy/digitalocean_setup.sh`](deploy/digitalocean_setup.sh) installs Docker, adds a 2 GB swap file, opens only
    SSH and HTTP in the firewall, clones the repo to `/opt/retina`, builds the image, downloads the dataset and builds
    the same split *inside* the container, starts 2 API replicas behind nginx on port 80, waits until every replica is
-   healthy and prints the URL. The first run takes about 10 minutes.
-4. **Open `http://<droplet-ip>/`.** Put that URL in the table at the top of this README.
+   healthy and prints the URL. The first run takes about 10 minutes. The same script also works on a DigitalOcean
+   droplet or any other Ubuntu 24.04 server.
+4. **Open `http://<vm-ip>/`.**
 
-**Updating after a new commit:** run `bash setup.sh` on the droplet again. It pulls, rebuilds and restarts; the data
-isn't downloaded again. **Scaling:** `REPLICAS=3 bash setup.sh` (keep one replica per vCPU).
-**Logs:** `cd /opt/retina && docker compose logs -f api`. **When grading is over**, destroy the droplet so it stops
-using credit.
+**Updating after a new commit:** run `sudo bash setup.sh` on the VM again. It pulls, rebuilds and restarts; the data
+isn't downloaded again. **Scaling:** `sudo REPLICAS=3 bash setup.sh` (keep one replica per vCPU).
+**Logs:** `cd /opt/retina && sudo docker compose logs -f api`. **When grading is over**, stop or delete the VM so it
+stops using credit.
 
 To demonstrate evaluation in production, open the **Evaluate** tab on the deployed URL and run an evaluation. Then
 upload `data/samples/bulk_upload_demo.zip` (160 photos) in **Upload & retrain**, press **Retrain**, and evaluate again:
@@ -286,6 +288,6 @@ validated on local photos before clinical use. The upload and retraining loop ex
 ├── reports/dataset_stats.json           # data for the visualisations
 ├── locust/                              # locustfile, benchmark script, results
 ├── tests/test_api.py
-├── deploy/digitalocean_setup.sh       # one-command server setup / update
+├── deploy/digitalocean_setup.sh       # one-command server setup / update (Azure VM, DigitalOcean)
 ├── Dockerfile  docker-compose.yml  docker/nginx.conf  render.yaml
 ```
