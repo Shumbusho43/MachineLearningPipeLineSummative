@@ -9,7 +9,6 @@ monitoring dashboard, bulk upload, manual and automatic retraining, Docker scali
 |---|---|
 | Video demo | <https://youtu.be/Y-XLFJNFaKw> |
 | Live app (UI) | <http://4.222.217.124/> (Azure VM, 2 API replicas behind nginx) · [API docs](http://4.222.217.124/docs) |
-| API docs (Swagger) | `<live URL>/docs` |
 | Notebook | [`notebook/retina_pipeline.ipynb`](notebook/retina_pipeline.ipynb) |
 | Model file | [`models/retina_cnn.h5`](models/retina_cnn.h5) (served) · versions in [`models/`](models) |
 
@@ -261,8 +260,7 @@ upload `data/samples/bulk_upload_demo.zip` (160 photos) in **Upload & retrain**,
 the evaluation log compares both versions.
 
 Other hosts: the `Dockerfile` is self-contained (it downloads the data at build time), so it also runs on Google Cloud
-Run or Azure Container Apps, and [`render.yaml`](render.yaml) deploys it on Render (needs a plan with ≥ 2 GB RAM).
-Hugging Face Docker Spaces now require a paid plan.
+Run or Azure Container Apps.
 
 ## Limitations
 
@@ -289,5 +287,5 @@ validated on local photos before clinical use. The upload and retraining loop ex
 ├── locust/                              # locustfile, benchmark script, results
 ├── tests/test_api.py
 ├── deploy/digitalocean_setup.sh       # one-command server setup / update (Azure VM, DigitalOcean)
-├── Dockerfile  docker-compose.yml  docker/nginx.conf  render.yaml
+├── Dockerfile  docker-compose.yml  docker/nginx.conf
 ```
