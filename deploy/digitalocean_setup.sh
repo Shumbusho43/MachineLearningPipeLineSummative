@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# Deploy (or update) the retinopathy screening pipeline on a fresh Ubuntu 24.04 DigitalOcean droplet.
+# Deploy (or update) the retinopathy screening pipeline on a fresh Ubuntu 24.04 VM
+# (DigitalOcean droplet, Azure VM, or any other Ubuntu server).
 #
-#   ssh root@<droplet-ip>
+#   ssh root@<droplet-ip>        # Azure: ssh -i <key>.pem azureuser@<vm-ip>
 #   curl -fsSL https://raw.githubusercontent.com/Shumbusho43/MachineLearningPipeLineSummative/main/deploy/digitalocean_setup.sh -o setup.sh
-#   bash setup.sh            # or: REPLICAS=3 bash setup.sh
+#   sudo bash setup.sh           # or: sudo REPLICAS=3 bash setup.sh
 #
 # Safe to run again: it pulls the latest code, rebuilds the image and restarts the containers.
 # Data, models and the monitoring database live on the droplet's disk, so retrained models survive restarts.
@@ -71,7 +72,11 @@ done
 docker compose restart lb >/dev/null
 sleep 3
 
-IP=$(curl -fsS --max-time 5 http://169.254.169.254/metadata/v1/interfaces/public/0/ipv4/address 2>/dev/null || hostname -I | awk '{print $1}')
+IP=$(curl -fsS --max-time 3 http://169.254.169.254/metadata/v1/interfaces/public/0/ipv4/address 2>/dev/null || true)  # DigitalOcean
+[ -n "$IP" ] || IP=$(curl -fsS --max-time 3 -H Metadata:true \
+  "http://169.254.169.254/metadata/instance/network/interface/0/ipv4/ipAddress/0/publicIpAddress?api-version=2021-02-01&format=text" \
+  2>/dev/null || true)  # Azure
+[ -n "$IP" ] || IP="<this-server's-public-IP>"
 if curl -fsS "http://localhost:${LB_PORT}/health" >/dev/null; then
   log "Done. Dashboard: http://${IP}$( [ "$LB_PORT" = 80 ] || echo ":$LB_PORT" )/   API docs: /docs"
 else
