@@ -7,7 +7,7 @@ monitoring dashboard, bulk upload, manual and automatic retraining, Docker scali
 
 | Resource | Link |
 |---|---|
-| Video demo | **TODO: add YouTube link** |
+| Video demo | <https://youtu.be/Y-XLFJNFaKw> |
 | Live app (UI) | <http://4.222.217.124/> (Azure VM, 2 API replicas behind nginx) · [API docs](http://4.222.217.124/docs) |
 | API docs (Swagger) | `<live URL>/docs` |
 | Notebook | [`notebook/retina_pipeline.ipynb`](notebook/retina_pipeline.ipynb) |
